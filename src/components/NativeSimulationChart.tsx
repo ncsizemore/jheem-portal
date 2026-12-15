@@ -37,6 +37,7 @@ interface NativeSimulationChartProps {
   interventionStartYear?: number;
   locationName?: string;
   scenarioLabel?: string;
+  baselineLabel?: string;
   timeline?: ScenarioConfig['timeline'];
   sharedDomain?: [number, number];
   compact?: boolean;
@@ -63,6 +64,7 @@ interface CustomTooltipProps {
   displayAsPercent: boolean;
   units: string;
   scenarioLabel?: string;
+  baselineLabel?: string;
 }
 
 interface ObservationPayload {
@@ -78,6 +80,7 @@ const CustomTooltip = ({
   displayAsPercent,
   units,
   scenarioLabel,
+  baselineLabel = 'Baseline',
 }: CustomTooltipProps) => {
   if (!active || !payload || payload.length === 0) return null;
 
@@ -120,7 +123,7 @@ const CustomTooltip = ({
             className="w-3 h-3 rounded-full"
             style={{ backgroundColor: '#79858b' }}
           />
-          <span className="text-sm text-gray-700">Baseline:</span>
+          <span className="text-sm text-gray-700">{baselineLabel}:</span>
           <span className="text-sm font-semibold text-gray-900">
             {formatValue(baselinePoint.value)}
           </span>
@@ -156,7 +159,7 @@ const CustomTooltip = ({
             payload[0].payload.baselineLower != null &&
             payload[0].payload.baselineUpper != null && (
               <p>
-                Baseline 95% interval:{' '}
+                {baselineLabel} 95% interval:{' '}
                 {formatValue(payload[0].payload.baselineLower)}–
                 {formatValue(payload[0].payload.baselineUpper)}
               </p>
@@ -185,6 +188,7 @@ const NativeSimulationChart = memo(
     interventionStartYear = 2025,
     locationName,
     scenarioLabel,
+    baselineLabel = 'Baseline',
     timeline,
     sharedDomain,
     compact = false,
@@ -435,6 +439,7 @@ const NativeSimulationChart = memo(
                       displayAsPercent={displayAsPercent}
                       units={units}
                       scenarioLabel={scenarioLabel}
+                      baselineLabel={baselineLabel}
                     />
                   }
                 />
@@ -691,6 +696,7 @@ const NativeSimulationChart = memo(
           <ChartLegend
             scenarioLabel={scenarioLabel}
             baseline={!!(showBaseline && hasBaseline)}
+            baselineLabel={baselineLabel}
             observations={showObservations && observationData.length > 0}
           />
         )}

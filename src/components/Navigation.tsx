@@ -41,6 +41,15 @@ const MODEL_SECTIONS = [
   },
 ];
 
+// Not listed under "Modeling tools": the study is unpublished.
+const SHIELD_SECTION = {
+  root: '/shield', label: 'SHIELD',
+  links: [
+    { href: '/shield/explorer', label: 'Explore results', shortLabel: 'Results' },
+    { href: '/shield/calibration', label: 'Model fit' },
+  ],
+};
+
 function matchesRoute(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -56,7 +65,7 @@ function NavigationForPath({ pathname }: { pathname: string }) {
   const modelsButton = useRef<HTMLButtonElement>(null);
   const mobileButton = useRef<HTMLButtonElement>(null);
   const isPublicPage = ['/', '/work-with-us', '/ryan-white', '/ryan-white-state-level', '/cdc-testing', '/aging'].includes(pathname);
-  const section = MODEL_SECTIONS.find(({ root }) => matchesRoute(pathname, root))
+  const section = [...MODEL_SECTIONS, SHIELD_SECTION].find(({ root }) => matchesRoute(pathname, root))
     ?? (pathname === '/explore' ? MODEL_SECTIONS[0] : undefined);
   const activeModel = (href: string) => matchesRoute(pathname, href)
     || (href === '/ryan-white' && pathname === '/explore')

@@ -9,7 +9,10 @@ import {
 import { transformPlotData, getValueRange } from '../src/utils/transformPlotData.ts';
 import { buildResultsCsv } from '../src/utils/exportCsv.ts';
 import { formatModelTime } from '../src/utils/modelTimeline.ts';
-import { OUTCOME_DEFINITIONS } from '../src/utils/outcomeDefinitions.ts';
+import {
+  OUTCOME_DEFINITIONS,
+  getOutcomeDefinition,
+} from '../src/utils/outcomeDefinitions.ts';
 const release = JSON.parse(
   readFileSync(
     new URL('../tests/fixtures/baltimore-results.json', import.meta.url),
@@ -123,4 +126,33 @@ test('model-time captions preserve UTC month rounding across year boundaries', (
   ]) {
     assert.equal(formatModelTime(value), expected);
   }
+});
+
+test('a syphilis model never borrows an HIV outcome definition', () => {
+  for (const key of ['incidence', 'diagnosis.ps', 'doxy.coverage', 'hiv.testing']) {
+    const definition = getOutcomeDefinition(key, undefined, 'shield-msa');
+    assert.notEqual(definition.group, 'Other outcomes', key);
+    assert.doesNotMatch(definition.label, /HIV infections|HIV diagnoses/, key);
+  }
+  assert.equal(getOutcomeDefinition('incidence').label, 'New HIV infections');
+  assert.equal(
+    getOutcomeDefinition('incidence', undefined, 'shield-msa').label,
+    'New syphilis infections',
+  );
+});
+test('state observations on a city chart say they are statewide', () => {
+  const plot = structuredClone(
+    release.data.cessation.testing['mean.and.interval'].none,
+  );
+  plot.obs = [
+    { ...plot.obs[0], source: 'brfss', location: 'MD' },
+    { ...plot.obs[0], source: 'brfss', location: plot.metadata.city },
+    { ...plot.obs[0], source: 'brfss' },
+  ];
+  const sources = transformPlotData(plot)[0].observations.map((o) => o.source);
+  assert.deepEqual(sources, [
+    'BRFSS survey · Maryland (statewide)',
+    'BRFSS survey · metro area',
+    'brfss',
+  ]);
 });

@@ -146,6 +146,10 @@ export function selectSeries(target: Target, facet: Facet, age: string) {
 }
 
 export function formatValue(value: number, unit: string) {
+  // Already scaled to 0–100, unlike the proportions below.
+  if (unit === 'percent') return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+  if (unit === 'count') return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  if (unit === 'rate') return value.toLocaleString('en-US', { maximumSignificantDigits: 3 });
   if (unit.includes('proportion')) return `${(value * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
   return value.toLocaleString('en-US', { maximumFractionDigits: unit === 'people' ? 0 : 3 });
 }

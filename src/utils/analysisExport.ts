@@ -4,6 +4,8 @@ export interface AnalysisExportContext {
   units: string;
   location: string;
   scenario: string;
+  /** Name of the comparison series; “Baseline” when omitted. */
+  baseline?: string;
   summary: string;
   model: string;
   generated: string;

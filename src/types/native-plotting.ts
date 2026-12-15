@@ -31,6 +31,8 @@ export interface ObsDataPoint {
   outcome: string;
   'outcome.display.name': string;
   data_url?: string;
+  /** Geography the value describes, when the release records it. */
+  location?: string;
   // Multi-dimensional faceting
   'facet.by1'?: string;
   'facet.by2'?: string;
@@ -48,6 +50,9 @@ export interface PlotMetadata {
   y_label: string;
   plot_title: string;
   has_baseline: boolean;
+  scenario_label?: string;
+  /** What the comparison series is, when it is not simply "Baseline". */
+  baseline_label?: string;
   generation_time: string;
   outcome_metadata?: {
     display_name: string;

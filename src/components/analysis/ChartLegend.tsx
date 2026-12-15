@@ -1,10 +1,12 @@
 export default function ChartLegend({
   scenarioLabel = 'Scenario',
   baseline,
+  baselineLabel = 'Baseline',
   observations,
 }: {
   scenarioLabel?: string;
   baseline: boolean;
+  baselineLabel?: string;
   observations: boolean;
 }) {
   return (
@@ -28,7 +30,7 @@ export default function ChartLegend({
               strokeDasharray="5 5"
             />
           </svg>
-          Baseline
+          {baselineLabel}
         </li>
       )}
       {observations && (

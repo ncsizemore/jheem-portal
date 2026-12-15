@@ -8,6 +8,7 @@
  * 4. Handle faceted data (group by facet.by1)
  */
 
+import { observationGeography, sourceName } from './observationLabels';
 import type {
   PlotDataFile,
   SimDataPoint,
@@ -17,6 +18,14 @@ import type {
   FacetPanel,
   SimulationLine,
 } from '@/types/native-plotting';
+
+/** A state value drawn on a city chart must say so. Releases that do not record
+ * observation geography keep their source text unchanged.
+ */
+function observationSourceText(obs: ObsDataPoint, city: string): string {
+  if (!obs.location) return obs.source;
+  return `${sourceName(obs.source)} · ${observationGeography(obs.location, city)}`;
+}
 
 const panelCache = new WeakMap<PlotDataFile, FacetPanel[]>();
 
@@ -80,7 +89,7 @@ export function transformPlotData(plotData: PlotDataFile): FacetPanel[] {
       facetValue: 'all',
       facetLabel: 'All',
       data: isIndividualSimulation ? [] : mergeSimulationData(sim),
-      observations: transformObservations(obs),
+      observations: transformObservations(obs, metadata.city),
       isIndividualSimulation,
     };
 
@@ -103,7 +112,7 @@ export function transformPlotData(plotData: PlotDataFile): FacetPanel[] {
   }
 
   // Group observations by facet too
-  const obsArray = transformObservationsRaw(obs);
+  const obsArray = transformObservationsRaw(obs, metadata.city);
   const obsByFacet = new Map<string, ChartObservation[]>();
 
   for (const obsPoint of obsArray) {
@@ -225,7 +234,7 @@ function mergeSimulationData(simPoints: SimDataPoint[]): ChartDataPoint[] {
 /**
  * Transform observations to chart format
  */
-function transformObservations(obs: ObsDataPoint[] | Record<string, never>): ChartObservation[] {
+function transformObservations(obs: ObsDataPoint[] | Record<string, never>, city: string): ChartObservation[] {
   if (!obs || !Array.isArray(obs) || obs.length === 0) {
     return [];
   }
@@ -233,7 +242,7 @@ function transformObservations(obs: ObsDataPoint[] | Record<string, never>): Cha
   return obs.map(o => ({
     year: typeof o.year === 'string' ? parseInt(o.year, 10) : o.year,
     value: o.value,
-    source: o.source,
+    source: observationSourceText(o, city),
     url: o.data_url,
   }));
 }
@@ -241,7 +250,7 @@ function transformObservations(obs: ObsDataPoint[] | Record<string, never>): Cha
 /**
  * Transform observations keeping facet info
  */
-function transformObservationsRaw(obs: ObsDataPoint[] | Record<string, never>): (ChartObservation & { facetBy1?: string })[] {
+function transformObservationsRaw(obs: ObsDataPoint[] | Record<string, never>, city: string): (ChartObservation & { facetBy1?: string })[] {
   if (!obs || !Array.isArray(obs) || obs.length === 0) {
     return [];
   }
@@ -249,7 +258,7 @@ function transformObservationsRaw(obs: ObsDataPoint[] | Record<string, never>): 
   return obs.map(o => ({
     year: typeof o.year === 'string' ? parseInt(o.year, 10) : o.year,
     value: o.value,
-    source: o.source,
+    source: observationSourceText(o, city),
     url: o.data_url,
     facetBy1: o['facet.by1'],
   }));

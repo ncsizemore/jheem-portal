@@ -12,12 +12,14 @@ const cell = 'px-3 py-3 text-right tabular-nums whitespace-nowrap';
 export default function ResultsTable({
   panels,
   scenario,
+  baselineLabel = 'Baseline',
   units,
   title,
   selection,
 }: {
   panels: FacetPanel[];
   scenario: string;
+  baselineLabel?: string;
   units: string;
   title: string;
   selection: string;
@@ -93,10 +95,10 @@ export default function ResultsTable({
                     {scenario} 95% interval
                   </th>
                   <th scope="col" className={cell}>
-                    Baseline
+                    {baselineLabel}
                   </th>
                   <th scope="col" className={cell}>
-                    Baseline 95% interval
+                    {baselineLabel} 95% interval
                   </th>
                 </>
               )}

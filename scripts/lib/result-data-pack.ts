@@ -8,8 +8,10 @@ import type {
 } from '../../src/types/result-data';
 import { getFacetChoices } from '../../src/utils/analysisFacets';
 import {
-  validateResultRef,
+  parseFitObservations,
   parseResultManifest,
+  validateResultRef,
+  type ResultArtifactKind,
 } from '../../src/utils/resultData';
 
 export const sha256 = (bytes: Uint8Array | string) =>
@@ -20,6 +22,7 @@ export function packResults(
   data: AggregatedLocationData,
   model: string,
   source: ResultManifest['source'],
+  observations?: unknown,
 ) {
   const files = new Map<string, Buffer>();
   const manifest: ResultManifest = {
@@ -32,7 +35,7 @@ export function packResults(
   };
   function store(
     value: unknown,
-    kind: 'plots' | 'manifests',
+    kind: ResultArtifactKind,
   ): ResultArtifactRef {
     const bytes = Buffer.from(JSON.stringify(value));
     const hash = sha256(bytes);
@@ -79,6 +82,10 @@ export function packResults(
         }
       }
     }
+  }
+  if (observations !== undefined) {
+    parseFitObservations(observations, data.metadata.city);
+    manifest.observations = store(observations, 'observations');
   }
   parseResultManifest(manifest, model, data.metadata.city);
   const ref = store(manifest, 'manifests');

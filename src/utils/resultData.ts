@@ -1,9 +1,12 @@
 import type { PlotDataFile } from '@/types/native-plotting';
 import type {
+  FitObservations,
   ResultArtifactRef,
   ResultManifest,
   ResultSelection,
 } from '@/types/result-data';
+
+export type ResultArtifactKind = 'plots' | 'manifests' | 'observations';
 
 const hashPattern = /^[a-f0-9]{64}$/;
 export const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
@@ -21,14 +24,14 @@ function record(value: unknown): Record<string, unknown> {
 }
 export function validateResultRef(
   ref: ResultArtifactRef,
-  kind: 'plots' | 'manifests',
+  kind: ResultArtifactKind,
 ) {
   check(hashPattern.test(ref.sha256));
   check(ref.path === `results-v1/${kind}/${ref.sha256}.json`);
   check(
     Number.isSafeInteger(ref.bytes) &&
       ref.bytes > 0 &&
-      ref.bytes <= (kind === 'plots' ? MAX_PLOT_BYTES : MAX_MANIFEST_BYTES),
+      ref.bytes <= (kind === 'manifests' ? MAX_MANIFEST_BYTES : MAX_PLOT_BYTES),
   );
 }
 
@@ -174,7 +177,47 @@ export function parseResultManifest(
       (v) => typeof v === 'string',
     ),
   );
+  if (manifest.observations !== undefined)
+    validateResultRef(
+      record(manifest.observations) as unknown as ResultArtifactRef,
+      'observations',
+    );
   return manifest as unknown as ResultManifest;
+}
+
+export function parseFitObservations(
+  raw: unknown,
+  location: string,
+): FitObservations {
+  const file = record(raw);
+  check(file.schema === 'shield-observations/1');
+  check(
+    file.city === location,
+    'These results do not match the selected location. Please retry.',
+  );
+  check(typeof record(file.observations_from).release === 'string');
+  check(Array.isArray(record(file.fit_windows).components));
+  check(Array.isArray(file.panels) && file.panels.length > 0);
+  for (const rawPanel of file.panels) {
+    const panel = record(rawPanel);
+    check(
+      ['scenario_id', 'outcome', 'facet'].every(
+        (key) => typeof panel[key] === 'string',
+      ) && Array.isArray(panel.rows),
+    );
+    for (const rawRow of panel.rows as unknown[]) {
+      const row = record(rawRow);
+      check(
+        ['value', 'year_start', 'year_end'].every((key) =>
+          Number.isFinite(row[key]),
+        ) &&
+          typeof row.source === 'string' &&
+          typeof row.location === 'string' &&
+          typeof row.is_range === 'boolean',
+      );
+    }
+  }
+  return file as unknown as FitObservations;
 }
 
 export function parseResultPlot(

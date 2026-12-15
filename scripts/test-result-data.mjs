@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { packResults, sha256 } from './lib/result-data-pack.ts';
+import { removeRestrictedSources } from './lib/restricted-sources.ts';
 import {
   ResultCache,
   fetchResultJson,
+  parseFitObservations,
   parseResultManifest,
   parseResultPlot,
   validateResultRef,
@@ -137,11 +139,18 @@ test('every configured prerun location has a pinned immutable manifest', async (
   const bindings = JSON.parse(
     fs.readFileSync('src/config/result-data-releases.json'),
   );
+  // Unpublished studies are bound only on a local machine. Remove a model from
+  // this list when its release is pinned; the check below enforces that.
+  const awaitingPublication = ['shield-msa'];
+  for (const model of awaitingPublication) assert.equal(bindings[model], undefined);
+  const published = Object.entries(modelConfigs).filter(
+    ([model]) => !awaitingPublication.includes(model),
+  );
   assert.deepEqual(
     Object.keys(bindings).sort(),
-    Object.keys(modelConfigs).sort(),
+    published.map(([model]) => model).sort(),
   );
-  for (const [model, config] of Object.entries(modelConfigs)) {
+  for (const [model, config] of published) {
     assert.equal(bindings[model].baseUrl, config.dataUrl);
     assert.deepEqual(
       Object.keys(bindings[model].locations).sort(),
@@ -218,4 +227,71 @@ test('default entry pointers match all pinned releases and refuse other selectio
       manifest.data[s.scenario][s.outcome][s.statistic][s.facet],
     );
   }
+});
+
+// Synthetic: the shape of a model-fit observations file, with made-up values.
+const fitObservations = {
+  schema: 'shield-observations/1',
+  city: 'C.12580',
+  observations_from: { release: 'example-manager' },
+  fit_windows: { components: [{ outcome_for_sim: 'incidence' }] },
+  panels: [
+    {
+      scenario_id: 'calibration',
+      outcome: 'incidence',
+      facet: 'none',
+      rows: [
+        { year_label: '2020', year_start: 2020, year_end: 2020, is_range: false, value: 0, source: 'example', location: 'C.12580', in_fit_window: true },
+        { year_label: '2011-2015', year_start: 2011, year_end: 2015, is_range: true, value: 12, source: 'example', location: 'MD', in_fit_window: false },
+      ],
+    },
+  ],
+};
+
+test('a model fit keeps its observations as a separate verified file', () => {
+  const withFit = packResults(original, 'ryan-white', packed.manifest.source, fitObservations);
+  const ref = withFit.manifest.observations;
+  validateResultRef(ref, 'observations');
+  const bytes = gunzipSync(withFit.files.get(ref.path));
+  assert.equal(sha256(bytes), ref.sha256);
+  assert.deepEqual(JSON.parse(bytes), fitObservations);
+  // Plots are unchanged by adding observations.
+  assert.deepEqual(withFit.manifest.data, packed.manifest.data);
+  assert.equal(packed.manifest.observations, undefined);
+  assert.throws(() => parseFitObservations(fitObservations, 'C.12060'), /selected location/);
+  const broken = structuredClone(fitObservations);
+  broken.panels[0].rows[0].value = 'zero';
+  assert.throws(() => packResults(original, 'ryan-white', packed.manifest.source, broken));
+  const tampered = structuredClone(withFit.manifest);
+  tampered.observations.path = 'results-v1/plots/' + ref.sha256 + '.json';
+  assert.throws(() => parseResultManifest(tampered, 'ryan-white', 'C.12580'));
+});
+
+test('restricted observation sources never reach a packed release', () => {
+  const data = structuredClone(original);
+  const plot = data.data.cessation.testing['mean.and.interval'].none;
+  // The public Ryan White fixture already holds some of these rows.
+  const rows = (source) =>
+    Object.values(source.data).flatMap((o) =>
+      Object.values(o).flatMap((s) =>
+        Object.values(s).flatMap((f) =>
+          Object.values(f).flatMap((p) => (Array.isArray(p.obs) ? p.obs : [])),
+        ),
+      ),
+    );
+  const before = rows(data);
+  const restricted = before.filter((row) => row.source === 'lhd').length;
+  assert.ok(restricted > 0);
+  plot.obs.push({ ...plot.obs[0], source: 'lhd', value: 987654 });
+  const observations = structuredClone(fitObservations);
+  observations.panels[0].rows.push({ ...observations.panels[0].rows[0], source: 'lhd', value: 987654 });
+  const clean = removeRestrictedSources(data, observations);
+  assert.equal(clean.removed, restricted + 2);
+  assert.deepEqual(rows(clean.data), before.filter((row) => row.source !== 'lhd'));
+  const kept = clean.data.data.cessation.testing['mean.and.interval'].none;
+  assert.deepEqual(kept.sim, plot.sim);
+  assert.deepEqual(clean.observations, fitObservations);
+  const { files } = packResults(clean.data, 'ryan-white', packed.manifest.source, clean.observations);
+  for (const [name, bytes] of files)
+    assert.doesNotMatch(gunzipSync(bytes).toString('utf8'), /987654|"lhd"/, name);
 });

@@ -19,7 +19,8 @@ import { exportToPng } from '@/utils/exportPng';
 import type { AnalysisExportContext } from '@/utils/analysisExport';
 import {
   getOutcomeDefinition,
-  OUTCOME_DEFINITIONS,
+  OUTCOME_GROUPS,
+  outcomeDefinitionsFor,
   SUMMARY_LABELS,
   summaryDescription,
 } from '@/utils/outcomeDefinitions';
@@ -183,6 +184,7 @@ export default function AnalysisResults({
   const definition = getOutcomeDefinition(
     displayedOutcome,
     plotData?.metadata.outcome_metadata?.display_name,
+    modelId,
   );
   const units =
     plotData?.metadata.y_label ||
@@ -200,6 +202,7 @@ export default function AnalysisResults({
       p.data.some((d) => d.baselineValue != null) ||
       p.individualSimulations?.some((line) => line.simset === 'Baseline'),
   );
+  const baselineLabel = plotData?.metadata.baseline_label ?? 'Baseline';
   const faceted = chartPanels.length > 1;
   const selection = `${locationName}/${scenarioLabel}/${displayedOutcome}/${statistic}/${displayedFacet}`;
   const page =
@@ -236,17 +239,14 @@ export default function AnalysisResults({
     );
     return [0, Math.max(...ranges.map((range) => range[1]))];
   }, [chartPanels, faceted, separateScales, options, plotData]);
-  const groups = [
-    'HIV outcomes',
-    'Prevention and testing',
-    'Ryan White services',
-    'Other outcomes',
-  ].filter((group) =>
-    availableOutcomes.some((key) => getOutcomeDefinition(key).group === group),
+  const outcomeGroup = (key: string) =>
+    getOutcomeDefinition(key, undefined, modelId).group;
+  const groups = OUTCOME_GROUPS.filter((group) =>
+    availableOutcomes.some((key) => outcomeGroup(key) === group),
   );
   const orderedOutcomes = [
     ...new Set([
-      ...Object.keys(OUTCOME_DEFINITIONS).filter((key) =>
+      ...Object.keys(outcomeDefinitionsFor(modelId)).filter((key) =>
         availableOutcomes.includes(key),
       ),
       ...availableOutcomes,
@@ -260,6 +260,7 @@ export default function AnalysisResults({
     units,
     location: locationName,
     scenario: scenarioLabel,
+    baseline: baselineLabel,
     summary: csv ? SUMMARY_LABELS[statistic] || statistic : summary,
     model: modelName,
     generated: plotData?.metadata.generation_time || '',
@@ -285,7 +286,7 @@ export default function AnalysisResults({
         ...exportArgs,
         containerRef: figureRef,
         context: exportContext(),
-        legend: `Solid blue: ${scenarioLabel}.${options.showBaseline && baseline ? ' Dashed gray: baseline.' : ''}${options.showObservations && observations ? ' Rust dots: observed data.' : ''}`,
+        legend: `Solid blue: ${scenarioLabel}.${options.showBaseline && baseline ? ` Dashed gray: ${plotData?.metadata.baseline_label ?? 'baseline'}.` : ''}${options.showObservations && observations ? ' Rust dots: observed data.' : ''}`,
       });
       setMessage('Figure downloaded.');
     } catch (error) {
@@ -345,12 +346,15 @@ export default function AnalysisResults({
             {groups.map((group) => (
               <optgroup label={group} key={group}>
                 {orderedOutcomes
-                  .filter((key) => getOutcomeDefinition(key).group === group)
+                  .filter((key) => outcomeGroup(key) === group)
                   .map((key) => (
                     <option value={key} key={key}>
                       {
-                        getOutcomeDefinition(key, getOutcomeDisplayName?.(key))
-                          .label
+                        getOutcomeDefinition(
+                          key,
+                          getOutcomeDisplayName?.(key),
+                          modelId,
+                        ).label
                       }
                     </option>
                   ))}
@@ -487,6 +491,7 @@ export default function AnalysisResults({
             showIntervalControl={!individual && intervals}
             showBaselineControl={baseline}
             showObservationsControl={observations}
+            baselineLabel={baselineLabel}
             onChange={setOptions}
           />
         )}
@@ -546,6 +551,7 @@ export default function AnalysisResults({
             panels={chartPanels}
             title={definition.label}
             scenario={scenarioLabel}
+            baselineLabel={baselineLabel}
             units={units}
             selection={selection}
           />
@@ -555,6 +561,7 @@ export default function AnalysisResults({
               <ChartLegend
                 scenarioLabel={scenarioLabel}
                 baseline={options.showBaseline && baseline}
+                baselineLabel={baselineLabel}
                 observations={options.showObservations && observations}
               />
               {faceted && (
@@ -628,6 +635,7 @@ export default function AnalysisResults({
                     timeline={timeline}
                     locationName={locationName}
                     scenarioLabel={scenarioLabel}
+                    baselineLabel={baselineLabel}
                     compact={faceted}
                     showLegend={false}
                     sharedDomain={sharedDomain}
@@ -669,7 +677,7 @@ export default function AnalysisResults({
             <div className="mt-3 space-y-2">
               {definition.note && <p>{definition.note}</p>}
               <p>
-                Baseline is the model’s comparison scenario without the
+                {baselineLabel} is the model’s comparison scenario without the
                 selected interruption or intervention. The bands describe
                 variation across simulations, not the probability of a
                 particular policy outcome.

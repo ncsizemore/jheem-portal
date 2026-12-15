@@ -284,7 +284,8 @@ async function fetchConfig(): Promise<FetchedConfig> {
     const content = fs.readFileSync(localPath, 'utf-8');
     return {
       config: JSON.parse(content),
-      sourceLabel: `local file ${path.resolve(localPath)}`,
+      // This label is committed; never record a path from someone's machine.
+      sourceLabel: `a local ${path.basename(localPath)}, not yet a pinned backend revision`,
     };
   }
 

@@ -12,6 +12,7 @@ interface DisplayOptionsPopoverProps {
   showIntervalControl?: boolean;
   showBaselineControl?: boolean;
   showObservationsControl?: boolean;
+  baselineLabel?: string;
   onChange: (options: ChartDisplayOptions) => void;
 }
 
@@ -20,6 +21,7 @@ export default function DisplayOptionsPopover({
   showIntervalControl = true,
   showBaselineControl = true,
   showObservationsControl = true,
+  baselineLabel = 'Baseline',
   onChange,
 }: DisplayOptionsPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -122,7 +124,7 @@ export default function DisplayOptionsPopover({
                   }
                   className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                Baseline
+                {baselineLabel}
               </label>
             )}
             {showObservationsControl && (

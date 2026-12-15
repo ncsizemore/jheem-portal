@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import type {
+  FitObservations,
   ResultArtifactRef,
   ResultManifest,
   ResultPlotRef,
@@ -11,10 +12,12 @@ import type {
 import type { PlotDataFile } from '@/types/native-plotting';
 import {
   fetchResultJson,
+  parseFitObservations,
   parseResultManifest,
   parseResultPlot,
   ResultCache,
   validateResultRef,
+  type ResultArtifactKind,
 } from '@/utils/resultData';
 
 const manifests = new ResultCache<unknown>(4 * 1024 * 1024, 8);
@@ -25,11 +28,11 @@ const plots = new ResultCache<unknown>(16 * 1024 * 1024, 64);
 function useArtifact(
   baseUrl: string | undefined,
   ref: ResultArtifactRef | undefined,
-  kind: 'plots' | 'manifests',
+  kind: ResultArtifactKind,
 ) {
   const key =
     baseUrl && ref ? `${baseUrl}/${ref.path}:${ref.sha256}:${ref.bytes}` : '';
-  const cache = kind === 'plots' ? plots : manifests;
+  const cache = kind === 'manifests' ? manifests : plots;
   const [retryCount, setRetryCount] = useState(0);
   const [state, setState] = useState<{
     key: string;
@@ -172,4 +175,38 @@ export function useResultPlot(
     loading: !!manifest && !error && !plot,
     retry: result.retry,
   };
+}
+
+/** Observations for a model-fit view. They arrive separately from the plots. */
+export function useFitObservations(
+  binding: ResultReleaseBinding | undefined,
+  manifest: ResultManifest | null,
+) {
+  const result = useArtifact(
+    binding?.baseUrl,
+    manifest?.observations,
+    'observations',
+  );
+  const city = manifest?.metadata.city;
+  const parsed = useMemo<{
+    observations: FitObservations | null;
+    error?: string;
+  }>(() => {
+    if (!result.data || !city) return { observations: null };
+    try {
+      return { observations: parseFitObservations(result.data, city) };
+    } catch (caught) {
+      return {
+        observations: null,
+        error:
+          caught instanceof Error
+            ? caught.message
+            : 'These results could not be verified.',
+      };
+    }
+  }, [result.data, city]);
+  let error = result.error || parsed.error;
+  if (manifest && !manifest.observations)
+    error = 'Observed data are not available for this location.';
+  return { ...parsed, error, retry: result.retry };
 }

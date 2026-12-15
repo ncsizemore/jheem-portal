@@ -57,6 +57,20 @@ export default function AnalysisView({
     facets: [],
   };
 
+  // A release may also hold series that are not scenarios, such as a model fit.
+  const scenarioCatalog = useMemo(
+    () =>
+      manifest &&
+      Object.fromEntries(
+        Object.entries(manifest.data).filter(([id]) =>
+          config.scenarios.some((scenario) => scenario.id === id),
+        ),
+      ),
+    [manifest, config.scenarios],
+  );
+  // Buttons suit a few named scenarios; a graded series reads better as a list.
+  const scenarioList = config.scenarios.length > 4;
+
   // Selection state (extracted hook)
   const {
     selectedScenario,
@@ -78,7 +92,7 @@ export default function AnalysisView({
     config,
     availableOptions,
     isDataLoaded: !!manifest,
-    catalog: manifest?.data,
+    catalog: scenarioCatalog,
   });
 
   const requestedSelection = {
@@ -212,7 +226,7 @@ export default function AnalysisView({
                 disabled={!manifest}
                 value={selectedScenario}
                 onChange={(event) => setSelectedScenario(event.target.value)}
-                className="mt-1 w-full rounded border border-rule bg-white px-3 py-2 text-sm text-ink sm:hidden"
+                className={`mt-1 w-full rounded border border-rule bg-white px-3 py-2 text-sm text-ink ${scenarioList ? 'sm:max-w-xs' : 'sm:hidden'}`}
               >
                 {availableScenarios.map((scenario) => (
                   <option key={scenario.id} value={scenario.id}>
@@ -222,7 +236,7 @@ export default function AnalysisView({
               </select>
               <div className="mt-1 grid min-w-0 gap-1.5 xl:grid-cols-[max-content_minmax(0,1fr)] xl:items-center">
                 <div
-                  className="hidden flex-wrap gap-1 sm:flex"
+                  className={`hidden flex-wrap gap-1 ${scenarioList ? '' : 'sm:flex'}`}
                   role="group"
                   aria-labelledby="analysis-scenario-label"
                 >

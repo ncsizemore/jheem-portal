@@ -43,7 +43,7 @@ export function buildResultsCsv(
         rows.push([
           panel.facetLabel,
           point.year,
-          'Baseline',
+          context.baseline ?? 'Baseline',
           '',
           point.baselineValue,
           point.baselineLower,
