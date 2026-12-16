@@ -143,6 +143,18 @@ test('every configured prerun location has a pinned immutable manifest', async (
   // this list when its release is pinned; the check below enforces that.
   const awaitingPublication = ['shield-msa'];
   for (const model of awaitingPublication) assert.equal(bindings[model], undefined);
+  // Preview bindings are only for unpublished studies, and only at a preview path.
+  const previews = JSON.parse(
+    fs.readFileSync('src/config/preview-result-releases.json'),
+  );
+  for (const [model, preview] of Object.entries(previews)) {
+    assert.ok(awaitingPublication.includes(model), model);
+    assert.match(preview.baseUrl, /^https:\/\/d320iym4dtm9lj\.cloudfront\.net\/[a-z0-9-]+-preview$/);
+    for (const [location, ref] of Object.entries(preview.locations)) {
+      assert.ok(modelConfigs[model].locations.includes(location), location);
+      validateResultRef(ref, 'manifests');
+    }
+  }
   const published = Object.entries(modelConfigs).filter(
     ([model]) => !awaitingPublication.includes(model),
   );

@@ -3,10 +3,15 @@
  * Make exported SHIELD results readable by a portal running on this machine.
  *
  *   node --import tsx scripts/prepare-shield-local.ts --output PRIVATE_DIR EXPORT_DIR...
+ *   node --import tsx scripts/prepare-shield-local.ts --output STAGING_DIR --publish BASE_URL EXPORT_DIR...
  *
- * EXPORT_DIR is a completed export holding export-record.json. PRIVATE_DIR must be outside
- * this repository: the results are unpublished. Only a link to it (public/data/shield-local)
- * and .env.local are written here, and git ignores both.
+ * EXPORT_DIR is a completed export holding export-record.json. The output directory must be
+ * outside this repository: the results are unpublished.
+ *
+ * Without --publish, only a link to the output (public/data/shield-local) and .env.local are
+ * written here, and git ignores both. With --publish, nothing here changes: the output holds the
+ * files exactly as uploaded (gzip, for Content-Encoding: gzip), uploads.tsv listing each one,
+ * and binding.json for src/config/preview-result-releases.json.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +28,14 @@ const args = process.argv.slice(2);
 const at = args.indexOf('--output');
 if (at < 0 || !args[at + 1]) throw new Error('--output PRIVATE_DIR is required');
 const output = path.resolve(args[at + 1]);
-const exports = args.filter((_, i) => i !== at && i !== at + 1);
+const pub = args.indexOf('--publish');
+const publishUrl = pub < 0 ? undefined : args[pub + 1];
+if (pub >= 0 && !/^https:\/\/[^/]+\/[a-z0-9-]+$/.test(publishUrl ?? ''))
+  throw new Error('--publish needs a base URL such as https://cdn.example/shield-preview');
+const options = new Set([at, at + 1, ...(pub < 0 ? [] : [pub, pub + 1])]);
+const exports = args.filter((_, i) => !options.has(i));
+if (publishUrl && fs.existsSync(output) && fs.readdirSync(output).length)
+  throw new Error('The staging directory must be new or empty');
 if (!exports.length) throw new Error('Give at least one EXPORT_DIR');
 if (!path.relative(root, output).startsWith('..'))
   throw new Error('PRIVATE_DIR must be outside this repository');
@@ -62,6 +74,7 @@ function verifyExport(directory: string): ExportRecord {
 }
 
 const locations: Record<string, unknown> = {};
+const uploads: string[] = ['key\tstored_bytes\tdecoded_bytes\tsha256_of_decoded'];
 for (const directory of exports.map((value) => path.resolve(value))) {
   const { location, files } = verifyExport(directory);
   if (locations[location]) throw new Error(`${location} was given twice`);
@@ -98,12 +111,25 @@ for (const directory of exports.map((value) => path.resolve(value))) {
     const destination = path.join(output, name);
     fs.mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });
     // Published files are stored compressed; a local server sends plain JSON.
-    fs.writeFileSync(destination, gunzipSync(content), { mode: 0o600 });
+    const decoded = gunzipSync(content);
+    fs.writeFileSync(destination, publishUrl ? content : decoded, { mode: 0o600 });
+    uploads.push([name, content.length, decoded.length, sha256(decoded)].join('\t'));
   }
   locations[location] = packed.ref;
   console.log(
     `${location}: ${plots} plots, scenarios ${data.metadata.scenarios.join(', ')}; ${removed} restricted observation rows removed`,
   );
+}
+
+if (publishUrl) {
+  fs.writeFileSync(path.join(output, 'uploads.tsv'), uploads.join('\n') + '\n', { mode: 0o600 });
+  fs.writeFileSync(
+    path.join(output, 'binding.json'),
+    JSON.stringify({ [config.id]: { baseUrl: publishUrl, locations } }, null, 2) + '\n',
+    { mode: 0o600 },
+  );
+  console.log(`Staged ${uploads.length - 1} files for ${Object.keys(locations).length} cities. Nothing in this repository changed.`);
+  process.exit(0);
 }
 
 const link = path.join(root, 'public/data/shield-local');

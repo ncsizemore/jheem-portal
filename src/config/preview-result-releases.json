@@ -1,0 +1,12 @@
+{
+  "shield-msa": {
+    "baseUrl": "https://d320iym4dtm9lj.cloudfront.net/shield-preview",
+    "locations": {
+      "C.12060": {
+        "path": "results-v1/manifests/a00defa4ec5e4728110669e47606c27ee73c0ef03703da4f5d7b32cf972428c9.json",
+        "sha256": "a00defa4ec5e4728110669e47606c27ee73c0ef03703da4f5d7b32cf972428c9",
+        "bytes": 46892
+      }
+    }
+  }
+}
