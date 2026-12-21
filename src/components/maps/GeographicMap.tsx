@@ -40,6 +40,8 @@ export interface GeographicMapProps {
   onPreview: (code: string, position: { x: number; y: number }) => void;
   onLeave: () => void;
   onMove: () => void;
+  /** City labels to place first. Defaults to the study atlas's list. */
+  labelPriority?: string[];
 }
 const initial: MapPosition = {
   coordinates: projectGeography.invert([MAP_WIDTH / 2, MAP_HEIGHT / 2]),
@@ -89,18 +91,22 @@ const contextLabels = [
 
 // Place a small set of direct labels without collisions. All locations remain
 // selectable and named in previews and the native selector, at every zoom.
-function cityLabels(locations: GeographicLocation[], scale: number) {
-  const priorities = [
-    'Seattle',
-    'Los Angeles',
-    'Chicago',
-    'New York',
-    'Miami',
-    'Houston',
-    'Atlanta',
-    'Boston',
-    'San Francisco',
-  ];
+const DEFAULT_LABEL_PRIORITY = [
+  'Seattle',
+  'Los Angeles',
+  'Chicago',
+  'New York',
+  'Miami',
+  'Houston',
+  'Atlanta',
+  'Boston',
+  'San Francisco',
+];
+function cityLabels(
+  locations: GeographicLocation[],
+  scale: number,
+  priorities = DEFAULT_LABEL_PRIORITY,
+) {
   const points = locations.map((location) => ({
     ...location,
     label: location.shortLabel || location.name.split(',')[0].split('-')[0],
@@ -179,6 +185,7 @@ const MapShapes = memo(function MapShapes({
   onSelect,
   onPreview,
   onLeave,
+  labelPriority,
   pixelScale,
   k,
 }: GeographicMapProps & { pixelScale: number; k: number }) {
@@ -215,6 +222,7 @@ const MapShapes = memo(function MapShapes({
       ? cityLabels(
           locations.filter((item) => item.coordinates),
           k * pixelScale,
+          labelPriority,
         )
       : new Map();
   return (

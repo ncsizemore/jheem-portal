@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import ExplorerMapPanel from '@/components/maps/ExplorerMapPanel';
 import { shieldMsaConfig } from '@/config/model-configs';
-import { shieldLocations } from '@/config/shield';
+import { shieldLocations, shieldShowsModelFit } from '@/config/shield';
 import { ALL_CITIES } from '@/data/cities';
 import { updateAnalysisQuery } from '@/hooks/useAnalysisQuery';
 
@@ -16,6 +16,9 @@ const cities = ALL_CITIES.filter((city) => shieldLocations.includes(city.code));
 const total = shieldMsaConfig.locations.length;
 const selectCity = (code: string) => updateAnalysisQuery({ loc: code });
 const ignore = () => {};
+// Every study city is labelled. The default atlas list skips Phoenix,
+// Philadelphia and Baltimore; this order lets the crowded East Coast fit.
+const labelPriority = ['Seattle', 'Los Angeles', 'Phoenix', 'Houston', 'Chicago', 'Atlanta', 'Miami', 'New York', 'Baltimore', 'Philadelphia'];
 
 export default function ShieldCityMap() {
   return (
@@ -26,7 +29,7 @@ export default function ShieldCityMap() {
           eyebrow="SHIELD · Syphilis city study"
           title="Explore Doxy-PEP scenarios"
           description="Compare how Doxy-PEP use among eligible men who have sex with men could affect syphilis outcomes in US metropolitan areas."
-          calibrationHref="/shield/calibration"
+          calibrationHref={shieldShowsModelFit ? '/shield/calibration' : undefined}
           status={
             cities.length < total
               ? `Results are loaded for ${cities.length} of the study’s ${total} metropolitan areas.`
@@ -66,6 +69,7 @@ export default function ShieldCityMap() {
           onPreview={ignore}
           onLeave={ignore}
           onMove={ignore}
+          labelPriority={labelPriority}
         />
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import AppViewManager from "@/components/AppViewManager";
 import Navigation from "@/components/Navigation";
+import { shieldLocations, shieldShowsModelFit } from "@/config/shield";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -40,7 +41,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} antialiased flex flex-col min-h-screen`}
       >
-        <Navigation />
+        <Navigation
+          shield={
+            shieldLocations.length
+              ? { modelFit: shieldShowsModelFit }
+              : undefined
+          }
+        />
         <main id="main-content" tabIndex={-1} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <AppViewManager>{children}</AppViewManager>
         </main>

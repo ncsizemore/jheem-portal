@@ -3,10 +3,12 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { deepStrictEqual } from 'node:assert';
 import type { AggregatedLocationData } from '../../src/hooks/useCityData';
 import type {
+  FitObservations,
   ResultArtifactRef,
   ResultManifest,
 } from '../../src/types/result-data';
 import { getFacetChoices } from '../../src/utils/analysisFacets';
+import { removeRestrictedSources } from './restricted-sources';
 import {
   parseFitObservations,
   parseResultManifest,
@@ -17,13 +19,21 @@ import {
 export const sha256 = (bytes: Uint8Array | string) =>
   createHash('sha256').update(bytes).digest('hex');
 
-/** Repackage only: all plot properties, ordering, observations and values survive. */
+/** Repackage only: all plot properties, ordering and values survive. Observations
+ * survive too, except sources the model does not republish (restricted-sources.ts). */
 export function packResults(
-  data: AggregatedLocationData,
+  source_data: AggregatedLocationData,
   model: string,
   source: ResultManifest['source'],
-  observations?: unknown,
+  source_observations?: unknown,
 ) {
+  if (source_observations !== undefined)
+    parseFitObservations(source_observations, source_data.metadata.city);
+  const { data, observations, removed } = removeRestrictedSources(
+    model,
+    source_data,
+    source_observations as FitObservations | undefined,
+  );
   const files = new Map<string, Buffer>();
   const manifest: ResultManifest = {
     schema_version: 'jheem-results/v1',
@@ -84,10 +94,9 @@ export function packResults(
     }
   }
   if (observations !== undefined) {
-    parseFitObservations(observations, data.metadata.city);
     manifest.observations = store(observations, 'observations');
   }
   parseResultManifest(manifest, model, data.metadata.city);
   const ref = store(manifest, 'manifests');
-  return { manifest, ref, files };
+  return { manifest, ref, files, removed };
 }

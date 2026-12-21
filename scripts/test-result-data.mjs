@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { packResults, sha256 } from './lib/result-data-pack.ts';
-import { removeRestrictedSources } from './lib/restricted-sources.ts';
 import {
   ResultCache,
   fetchResultJson,
@@ -279,10 +278,7 @@ test('a model fit keeps its observations as a separate verified file', () => {
   assert.throws(() => parseResultManifest(tampered, 'ryan-white', 'C.12580'));
 });
 
-test('restricted observation sources never reach a packed release', () => {
-  const data = structuredClone(original);
-  const plot = data.data.cessation.testing['mean.and.interval'].none;
-  // The public Ryan White fixture already holds some of these rows.
+test('packing leaves out each model\'s restricted sources, and only that model\'s', () => {
   const rows = (source) =>
     Object.values(source.data).flatMap((o) =>
       Object.values(o).flatMap((s) =>
@@ -291,19 +287,34 @@ test('restricted observation sources never reach a packed release', () => {
         ),
       ),
     );
-  const before = rows(data);
-  const restricted = before.filter((row) => row.source === 'lhd').length;
-  assert.ok(restricted > 0);
+  const data = structuredClone(original);
+  const plot = data.data.cessation.testing['mean.and.interval'].none;
   plot.obs.push({ ...plot.obs[0], source: 'lhd', value: 987654 });
   const observations = structuredClone(fitObservations);
   observations.panels[0].rows.push({ ...observations.panels[0].rows[0], source: 'lhd', value: 987654 });
-  const clean = removeRestrictedSources(data, observations);
-  assert.equal(clean.removed, restricted + 2);
-  assert.deepEqual(rows(clean.data), before.filter((row) => row.source !== 'lhd'));
-  const kept = clean.data.data.cessation.testing['mean.and.interval'].none;
-  assert.deepEqual(kept.sim, plot.sim);
-  assert.deepEqual(clean.observations, fitObservations);
-  const { files } = packResults(clean.data, 'ryan-white', packed.manifest.source, clean.observations);
-  for (const [name, bytes] of files)
+  const restricted = rows(data).filter((row) => row.source === 'lhd').length;
+  assert.ok(restricted > 1);
+  // SHIELD: no restricted value survives anywhere, and model values are untouched.
+  const shield = packResults(data, 'shield-msa', packed.manifest.source, observations);
+  assert.equal(shield.removed, restricted + 1);
+  for (const [name, bytes] of shield.files)
     assert.doesNotMatch(gunzipSync(bytes).toString('utf8'), /987654|"lhd"/, name);
+  const keptPlot = shield.manifest.data.cessation.testing['mean.and.interval'].none;
+  const kept = JSON.parse(gunzipSync(shield.files.get(keptPlot.path)));
+  assert.deepEqual(kept.sim, plot.sim);
+  assert.deepEqual(kept.obs, plot.obs.filter((row) => row.source !== 'lhd'));
+  const keptFit = JSON.parse(gunzipSync(shield.files.get(shield.manifest.observations.path)));
+  assert.deepEqual(keptFit, fitObservations);
+  // The caller's data is not modified.
+  assert.equal(rows(data).filter((row) => row.source === 'lhd').length, restricted);
+  // Ryan White is packed exactly as given; its policy is a pending decision.
+  const ryanWhite = packResults(data, 'ryan-white', packed.manifest.source, observations);
+  assert.equal(ryanWhite.removed, 0);
+  for (const [scenario, outcomes] of Object.entries(data.data))
+    for (const [outcome, summaries] of Object.entries(outcomes))
+      for (const [statistic, facets] of Object.entries(summaries))
+        for (const [facet, original_plot] of Object.entries(facets)) {
+          const ref = ryanWhite.manifest.data[scenario][outcome][statistic][facet];
+          assert.deepEqual(JSON.parse(gunzipSync(ryanWhite.files.get(ref.path))), original_plot);
+        }
 });

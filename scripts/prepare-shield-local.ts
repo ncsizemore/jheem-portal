@@ -19,7 +19,6 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { packResults, sha256 } from './lib/result-data-pack';
-import { removeRestrictedSources } from './lib/restricted-sources';
 import { shieldMsaConfig as config } from '../src/config/model-configs';
 import type { AggregatedLocationData } from '../src/hooks/useCityData';
 
@@ -86,18 +85,13 @@ for (const directory of exports.map((value) => path.resolve(value))) {
     ['--import', 'tsx', 'scripts/aggregate-city-data.ts', path.join(directory, 'plots'), aggregate],
     { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] },
   );
-  const aggregated: AggregatedLocationData = JSON.parse(
-    fs.readFileSync(aggregate, 'utf8'),
-  );
+  const bytes = fs.readFileSync(aggregate);
   fs.unlinkSync(aggregate);
   fs.rmdirSync(scratch);
-  const { data, observations, removed } = removeRestrictedSources(
-    aggregated,
-    JSON.parse(
-      fs.readFileSync(path.join(directory, 'observations', `${location}.json`), 'utf8'),
-    ),
+  const data: AggregatedLocationData = JSON.parse(bytes.toString('utf8'));
+  const observations = JSON.parse(
+    fs.readFileSync(path.join(directory, 'observations', `${location}.json`), 'utf8'),
   );
-  const bytes = Buffer.from(JSON.stringify(data));
   const plots = files.filter((file) => file.path.startsWith('plots/')).length;
   if (data.metadata.city !== location || data.metadata.file_count !== plots)
     throw new Error(`${location}: expected ${plots} plots, aggregated ${data.metadata.file_count}`);
@@ -107,6 +101,7 @@ for (const directory of exports.map((value) => path.resolve(value))) {
     { url: `${config.dataUrl}/${location}.json`, sha256: sha256(bytes), bytes: bytes.length },
     observations,
   );
+  const { removed } = packed;
   for (const [name, content] of packed.files) {
     const destination = path.join(output, name);
     fs.mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });

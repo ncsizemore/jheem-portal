@@ -41,31 +41,37 @@ const MODEL_SECTIONS = [
   },
 ];
 
-// Not listed under "Modeling tools": the study is unpublished.
-const SHIELD_SECTION = {
-  root: '/shield', label: 'SHIELD',
-  links: [
-    { href: '/shield/explorer', label: 'Explore results', shortLabel: 'Results' },
-    { href: '/shield/calibration', label: 'Model fit' },
-  ],
-};
+// SHIELD appears only where a release of its results is bound (see src/config/shield.ts).
+export interface ShieldNavigation { modelFit: boolean }
+const SHIELD_MODEL = { href: '/shield', label: 'SHIELD: Doxy-PEP', detail: 'Doxy-PEP and syphilis in 10 metropolitan areas' };
+function shieldSection({ modelFit }: ShieldNavigation) {
+  return {
+    root: '/shield', label: 'SHIELD',
+    links: [
+      { href: '/shield', label: 'Study overview', shortLabel: 'Overview' },
+      { href: '/shield/explorer', label: 'Explore results', shortLabel: 'Results' },
+      ...(modelFit ? [{ href: '/shield/calibration', label: 'Model fit' }] : []),
+    ],
+  };
+}
 
 function matchesRoute(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export default function Navigation() {
+export default function Navigation({ shield }: { shield?: ShieldNavigation }) {
   const pathname = usePathname();
-  return <NavigationForPath key={pathname} pathname={pathname} />;
+  return <NavigationForPath key={pathname} pathname={pathname} shield={shield} />;
 }
 
-function NavigationForPath({ pathname }: { pathname: string }) {
+function NavigationForPath({ pathname, shield }: { pathname: string; shield?: ShieldNavigation }) {
+  const models = shield ? [...MODELS.slice(0, 4), SHIELD_MODEL, ...MODELS.slice(4)] : MODELS;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
   const modelsButton = useRef<HTMLButtonElement>(null);
   const mobileButton = useRef<HTMLButtonElement>(null);
-  const isPublicPage = ['/', '/work-with-us', '/ryan-white', '/ryan-white-state-level', '/cdc-testing', '/aging'].includes(pathname);
-  const section = [...MODEL_SECTIONS, SHIELD_SECTION].find(({ root }) => matchesRoute(pathname, root))
+  const isPublicPage = ['/', '/work-with-us', '/ryan-white', '/ryan-white-state-level', '/cdc-testing', '/aging', ...(shield ? ['/shield'] : [])].includes(pathname);
+  const section = [...MODEL_SECTIONS, ...(shield ? [shieldSection(shield)] : [])].find(({ root }) => matchesRoute(pathname, root))
     ?? (pathname === '/explore' ? MODEL_SECTIONS[0] : undefined);
   const activeModel = (href: string) => matchesRoute(pathname, href)
     || (href === '/ryan-white' && pathname === '/explore')
@@ -122,14 +128,14 @@ function NavigationForPath({ pathname }: { pathname: string }) {
                 aria-expanded={modelsOpen}
                 aria-controls="model-navigation"
                 onClick={() => setModelsOpen(!modelsOpen)}
-                className={`flex min-h-11 items-center gap-2 hover:text-hopkins-blue ${MODELS.some(({ href }) => activeModel(href)) ? 'text-hopkins-blue' : ''}`}
+                className={`flex min-h-11 items-center gap-2 hover:text-hopkins-blue ${models.some(({ href }) => activeModel(href)) ? 'text-hopkins-blue' : ''}`}
               >
                 Modeling tools
                 <svg aria-hidden="true" className={`h-3 w-3 transition-transform ${modelsOpen ? 'rotate-180' : ''}`} viewBox="0 0 12 12" fill="none" stroke="currentColor"><path d="m2 4 4 4 4-4" /></svg>
               </button>
               {modelsOpen && (
                 <div id="model-navigation" className="absolute right-0 top-full w-80 border border-rule bg-white p-2 shadow-[0_12px_32px_rgba(18,36,53,0.09)]">
-                  {MODELS.map((model) => (
+                  {models.map((model) => (
                     <Link key={model.href} href={model.href} onNavigate={closeMenus} aria-current={pathname === model.href ? 'page' : undefined} className={`block px-4 py-3 hover:bg-paper focus-visible:bg-paper ${activeModel(model.href) ? 'bg-paper text-hopkins-blue' : ''}`}>
                       <span className="block font-medium">{model.label}</span>
                       <span className="mt-1 block text-xs leading-relaxed text-muted">{model.detail}</span>
@@ -159,7 +165,7 @@ function NavigationForPath({ pathname }: { pathname: string }) {
             <Link href="/work-with-us" onNavigate={closeMenus} aria-current={pathname === '/work-with-us' ? 'page' : undefined} className="block py-3 text-sm text-hopkins-blue">Work with us</Link>
             <a href={PUBLICATIONS_URL} className="block py-3 text-sm">Research</a>
             <p className="mt-4 border-t border-rule pt-5 text-xs font-medium text-muted">Modeling tools</p>
-            {MODELS.map((model) => (
+            {models.map((model) => (
               <Link key={model.href} href={model.href} onNavigate={closeMenus} aria-current={pathname === model.href ? 'page' : undefined} className={`block py-3 text-sm ${activeModel(model.href) ? 'text-hopkins-blue' : ''}`}>{model.label}</Link>
             ))}
           </div>
